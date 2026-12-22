@@ -484,6 +484,13 @@ class FakeCallActivity : ComponentActivity() {
         if (wasMissed && !userRejected) {
             FakeCallLogWriter.showFakeMissedCallNotification(this, displayName.value, number)
         }
+        // Report the magic call to the account server (queued if offline).
+        com.smartdialerpro.android.data.AccountManager.reportCall(
+            callType = "FAKE",
+            number = number,
+            durationSecs = finalDuration,
+            simSlot = simSlot + 1
+        )
         FakeCallSession.clear()
         finishAndRemoveTask()
     }

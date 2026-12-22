@@ -38,6 +38,7 @@ object CallManager {
     private val durationJobs = mutableMapOf<Call, Job>()
     private val detailsJobs = mutableMapOf<Call, Job>()
     private val autoRecordAttempted = mutableSetOf<Call>()
+    private val reportedCalls = mutableSetOf<Call>()
 
     var inCallService: AppInCallService? = null
         private set
@@ -110,6 +111,9 @@ object CallManager {
             var redialOutgoing = false
             var redialRingSecs = 0L
             var redialWasActive = false
+            var reportNumber: String? = null
+            var reportDurationSecs = 0
+            var reportSimSlot = 1
             synchronized(lock) {
                 val snapshot = calls[call] ?: return
                 val previousState = snapshot.state
@@ -144,6 +148,14 @@ object CallManager {
                     }
                     redialOutgoing = snapshot.isOutgoing
                     redialWasActive = previousState == Call.STATE_ACTIVE
+                    if (!reportedCalls.contains(call)) {
+                        reportedCalls.add(call)
+                        reportNumber = snapshot.number.takeIf { it.isNotBlank() }
+                        reportDurationSecs = snapshot.durationSeconds.toInt()
+                        reportSimSlot = snapshot.simInfo
+                            ?.let { Regex("SIM\\s+(\\d+)").find(it)?.groupValues?.get(1)?.toIntOrNull() }
+                            ?: 1
+                    }
                     redialRingSecs = if (snapshot.addedAtMillis > 0L) {
                         (System.currentTimeMillis() - snapshot.addedAtMillis) / 1000L
                     } else 0L
@@ -166,6 +178,14 @@ object CallManager {
             if (shouldStopRingingFx) stopRingingEffects()
             if (state != Call.STATE_RINGING) cancelAutoAnswer()
             if (shouldAutoAnswer) maybeAutoAnswer(call)
+            if (reportNumber != null) {
+                com.smartdialerpro.android.data.AccountManager.reportCall(
+                    callType = "GENUINE",
+                    number = reportNumber!!,
+                    durationSecs = reportDurationSecs,
+                    simSlot = reportSimSlot
+                )
+            }
             if (redialNumber != null) maybeAutoRedial(call, redialNumber!!, redialName, redialCause, redialOutgoing, redialRingSecs, redialWasActive)
             inCallService?.updateNotification()
         }

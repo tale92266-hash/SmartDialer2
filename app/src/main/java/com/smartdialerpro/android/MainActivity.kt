@@ -32,7 +32,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.smartdialerpro.android.data.AccountManager
+import com.smartdialerpro.android.data.AccountState
 import com.smartdialerpro.android.ui.MainScreen
+import com.smartdialerpro.android.ui.screens.auth.LoginScreen
+import com.smartdialerpro.android.ui.screens.auth.SuspendedScreen
 import com.smartdialerpro.android.ui.theme.SmartDialerTheme
 
 class MainActivity : ComponentActivity() {
@@ -78,10 +82,24 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val accountState by AccountManager.state.collectAsState()
+                val adminMessage by AccountManager.pendingMessage.collectAsState()
+                if (adminMessage != null) {
+                    AlertDialog(
+                        onDismissRequest = { AccountManager.dismissMessage() },
+                        title = { Text("Message from admin") },
+                        text = { Text(adminMessage!!) },
+                        confirmButton = {
+                            TextButton(onClick = { AccountManager.dismissMessage() }) { Text("OK") }
+                        }
+                    )
+                }
+
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
+                            AccountManager.startForeground()
                             isDefaultDialer = roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) == true
                             permissionRefresh++
                             if (lockEnabled && !appLocked && lastPauseMillis > 0L &&
@@ -90,6 +108,7 @@ class MainActivity : ComponentActivity() {
                                 appLocked = true
                             }
                         } else if (event == Lifecycle.Event.ON_PAUSE) {
+                            AccountManager.stopForeground()
                             lastPauseMillis = System.currentTimeMillis()
                         }
                     }
@@ -106,6 +125,11 @@ class MainActivity : ComponentActivity() {
 
                 if (appLocked) {
                     LockScreen { unlockNonce++ }
+                } else if (accountState is AccountState.LoggedOut) {
+                    LoginScreen(sessionMessage = (accountState as AccountState.LoggedOut).message)
+                } else if (accountState is AccountState.Suspended) {
+                    val suspended = accountState as AccountState.Suspended
+                    SuspendedScreen(username = suspended.username, reason = suspended.reason)
                 } else when {
                     !isDefaultDialer -> DefaultDialerPromptScreen {
                         try {

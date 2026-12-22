@@ -63,6 +63,7 @@ fun SettingsScreen(navController: NavController? = null) {
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
             )
         }
+        item { AccountSettingsCard() }
         item {
             SettingsGroupCard(
                 icon = Icons.Rounded.Settings,
@@ -1497,4 +1498,53 @@ private fun SettingSwitchRow(
 private object ToastHelper {
     fun show(context: Context, message: String) =
         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+}
+
+
+@Composable
+private fun AccountSettingsCard() {
+    val accountState by com.smartdialerpro.android.data.AccountManager.state.collectAsState()
+    val (username, status) = when (val st = accountState) {
+        is com.smartdialerpro.android.data.AccountState.Active ->
+            st.username to if (st.online) "Connected" else "Offline — will reconnect automatically"
+        is com.smartdialerpro.android.data.AccountState.Suspended -> st.username to "Suspended"
+        is com.smartdialerpro.android.data.AccountState.LoggedOut -> "Not logged in" to "Logged out"
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Icon(
+                    Icons.Rounded.AccountCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(10.dp).size(24.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 16.dp)
+            ) {
+                Text("Account", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text(
+                    "$username • $status",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (accountState !is com.smartdialerpro.android.data.AccountState.LoggedOut) {
+                TextButton(onClick = { com.smartdialerpro.android.data.AccountManager.logout() }) {
+                    Text("Log out")
+                }
+            }
+        }
+    }
 }

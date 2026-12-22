@@ -28,6 +28,8 @@ class SmartDialerApplication : Application() {
         // only) but never persisted, so call logs could never show it.
         com.smartdialerpro.android.data.CnapStore.init(this)
         com.smartdialerpro.android.data.CallNotesStore.init(this)
+        // Server account session (login gate / call reporting).
+        com.smartdialerpro.android.data.AccountManager.init(this)
 
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             val stackTrace = Log.getStackTraceString(throwable)
